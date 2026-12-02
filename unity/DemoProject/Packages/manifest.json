@@ -1,0 +1,17 @@
+{
+  "dependencies": {
+    "com.sleepye5.momentumkit": "file:../../Packages/com.sleepye5.momentumkit",
+    "com.unity.test-framework": "1.6.0",
+    "com.unity.toolchain.win-x86_64-linux-x86_64": "2.0.11",
+    "com.unity.modules.animation": "1.0.0",
+    "com.unity.modules.imgui": "1.0.0",
+    "com.unity.modules.particlesystem": "1.0.0",
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.physics2d": "1.0.0",
+    "com.unity.modules.ui": "1.0.0",
+    "com.unity.modules.uielements": "1.0.0"
+  },
+  "testables": [
+    "com.sleepye5.momentumkit"
+  ]
+}

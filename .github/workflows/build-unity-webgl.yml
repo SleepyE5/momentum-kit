@@ -1,0 +1,186 @@
+name: Build Unity WebGL Demo
+
+# Builds unity/DemoProject for WebGL and publishes it to GitHub Pages. Uses no third-party Unity actions.
+
+on:
+  # The build job only runs when dispatched. This trigger keeps the file parsed on push.
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-unity-webgl.yml"
+  workflow_dispatch:
+    inputs:
+      unityVersion:
+        description: "Unity editor version to build with"
+        required: false
+        default: "6000.0.64f1"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-unity-build
+  cancel-in-progress: false
+
+env:
+  # releases-linux.json does not list 6000.0.80f1, which the tests ran on.
+  UNITY_VERSION: ${{ inputs.unityVersion || '6000.0.64f1' }}
+  PROJECT_PATH: unity/DemoProject
+  BUILD_OUTPUT: webgl-build
+  RELEASES_JSON: https://public-cdn.cloud.unity3d.com/hub/prod/releases-linux.json
+
+jobs:
+  build:
+    # The job name cannot use the env context.
+    name: Build WebGL demo
+    # Needs the UNITY_LICENSE secret and a 4.4 GB download, so only on request. publish-demo.yml
+    # publishes the committed build.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    outputs:
+      version: ${{ env.UNITY_VERSION }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve editor download URLs
+        id: resolve
+        run: |
+          python3 - "$RELEASES_JSON" "$UNITY_VERSION" "$GITHUB_OUTPUT" <<'PY'
+          import json, sys, urllib.request
+
+          url, version, out = sys.argv[1], sys.argv[2], sys.argv[3]
+          with urllib.request.urlopen(url, timeout=120) as response:
+              payload = json.load(response)
+
+          def links(entry):
+              for key in ("downloadLink", "downloadUrl", "linux_x86_64"):
+                  value = entry.get(key)
+                  if isinstance(value, str) and value:
+                      return value
+              return ""
+
+          # The top level is keyed by channel, and each channel holds a list of releases.
+          releases = [e for v in payload.values() if isinstance(v, list) for e in v if isinstance(e, dict)]
+
+          editor = next((e for e in releases if e.get("version") == version), None)
+          if editor is None:
+              available = sorted({e.get("version", "?") for e in releases})
+              sys.exit(f"Unity {version} has no linux download. Catalog offers: {', '.join(available)}")
+
+          editor_url = links(editor)
+          if not editor_url:
+              sys.exit(f"No linux download link for {version}: {json.dumps(editor)[:400]}")
+
+          module_url = ""
+          for module in editor.get("modules", []):
+              # id is "webgl"; name is "WebGL Build Support".
+              if module.get("id") == "webgl" or str(module.get("name", "")).lower().startswith("webgl"):
+                  module_url = links(module)
+                  break
+
+          if not module_url:
+              ids = [m.get("id") for m in editor.get("modules", [])]
+              sys.exit(f"WebGL module missing from catalog entry for {version}: {ids}")
+
+          with open(out, "a", encoding="utf-8") as handle:
+              handle.write(f"editor_url={editor_url}\n")
+              handle.write(f"module_url={module_url}\n")
+          print(f"Resolved Unity {version}: editor + webgl module")
+          PY
+
+      - name: Cache Unity editor
+        id: cache-unity
+        uses: actions/cache@v4
+        with:
+          path: ~/unity-editor
+          key: unity-linux-${{ env.UNITY_VERSION }}-webgl
+
+      - name: Install and unpack editor
+        if: steps.cache-unity.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgl1 libgconf-2-4 libnss3 x11-utils
+          mkdir -p ~/unity-editor ~/unity-download
+          curl -fsSL --retry 3 -o ~/unity-download/Unity.tar.xz "${{ steps.resolve.outputs.editor_url }}"
+          curl -fsSL --retry 3 -o ~/unity-download/WebGL.tar.xz "${{ steps.resolve.outputs.module_url }}"
+          tar -xJf ~/unity-download/Unity.tar.xz -C ~/unity-editor
+          # The module archive is rooted at Editor/Data, so it has to unpack inside the version folder.
+          editor_root=$(dirname "$(find ~/unity-editor -maxdepth 4 -type d -name Editor | head -n 1)")
+          tar -xJf ~/unity-download/WebGL.tar.xz -C "$editor_root"
+          if [ ! -d "$editor_root/Editor/Data/PlaybackEngines/WebGLSupport" ]; then
+            echo "WebGL module did not land where the editor expects it. Installed layout:"
+            find ~/unity-editor -maxdepth 6 -type d | head -60
+            exit 1
+          fi
+          rm -rf ~/unity-download
+          echo "Unpacked editor and WebGL module"
+
+      - name: Locate editor binary
+        run: |
+          set -euo pipefail
+          editor_root=$(dirname "$(find ~/unity-editor -maxdepth 4 -type d -name Editor | head -n 1)")
+          # GITHUB_ENV is not visible inside the step that writes it.
+          editor_bin="$editor_root/Editor/Unity"
+          echo "UNITY_BIN=$editor_bin" >> "$GITHUB_ENV"
+          "$editor_bin" -version || true
+
+      - name: Activate license
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "${UNITY_LICENSE:-}" ]; then
+            printf '%s\n' "$UNITY_LICENSE" > "$RUNNER_TEMP/license.ulf"
+            "$UNITY_BIN" -batchmode -nographics -manualLicenseFile "$RUNNER_TEMP/license.ulf" -projectPath "$GITHUB_WORKSPACE/$PROJECT_PATH" -quit || {
+              echo "Could not activate the licence in UNITY_LICENSE."
+              exit 1
+            }
+          else
+            echo "UNITY_LICENSE secret is not set." >&2
+            echo "Generate license.ulf once on your own machine with:" >&2
+            echo '  Unity -batchmode -createManualLicenseFile -username "<email>" -password "<password>"' >&2
+            echo "then store its contents as the UNITY_LICENSE repository secret." >&2
+            exit 1
+          fi
+
+      - name: Build WebGL
+        run: |
+          set -euo pipefail
+          "$UNITY_BIN" \
+            -batchmode -nographics -quit \
+            -projectPath "$GITHUB_WORKSPACE/$PROJECT_PATH" \
+            -buildTarget WebGL \
+            -executeMethod MomentumKit.Demo.EditorWebGLBuilder.Build \
+            -buildOutput "$GITHUB_WORKSPACE/$BUILD_OUTPUT" \
+            -logFile - 2>&1 | tee "$RUNNER_TEMP/unity-build.log"
+          # The builder logs "Build Succeeded:" with capitals.
+          grep -qi "Build succeeded" "$RUNNER_TEMP/unity-build.log" || {
+            echo "Unity reported no successful build:"
+            grep -Ei "error|exception" "$RUNNER_TEMP/unity-build.log" | tail -40 || true
+            exit 1
+          }
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ env.BUILD_OUTPUT }}
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

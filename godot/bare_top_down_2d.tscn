@@ -1,0 +1,88 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://addons/momentum_kit/nodes/momentum_top_down_motor_2d.gd" id="1_body"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_player"]
+size = Vector2(30, 30)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_outer_v"]
+size = Vector2(40, 640)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_outer_h"]
+size = Vector2(800, 40)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_inner"]
+size = Vector2(40, 380)
+
+[node name="BareTopDown2D" type="Node2D"]
+
+[node name="Floor" type="Polygon2D" parent="."]
+color = Color(0.15, 0.16, 0.19, 1)
+polygon = PackedVector2Array(-400, -340, 400, -340, 400, 340, -400, 340)
+
+[node name="WallLeft" type="StaticBody2D" parent="."]
+position = Vector2(-380, 0)
+
+[node name="Shape" type="CollisionShape2D" parent="WallLeft"]
+shape = SubResource("RectangleShape2D_outer_v")
+
+[node name="Skin" type="Polygon2D" parent="WallLeft"]
+color = Color(0.42, 0.44, 0.5, 1)
+polygon = PackedVector2Array(-20, -320, 20, -320, 20, 320, -20, 320)
+
+[node name="WallRight" type="StaticBody2D" parent="."]
+position = Vector2(380, 0)
+
+[node name="Shape" type="CollisionShape2D" parent="WallRight"]
+shape = SubResource("RectangleShape2D_outer_v")
+
+[node name="Skin" type="Polygon2D" parent="WallRight"]
+color = Color(0.42, 0.44, 0.5, 1)
+polygon = PackedVector2Array(-20, -320, 20, -320, 20, 320, -20, 320)
+
+[node name="WallTop" type="StaticBody2D" parent="."]
+position = Vector2(0, -320)
+
+[node name="Shape" type="CollisionShape2D" parent="WallTop"]
+shape = SubResource("RectangleShape2D_outer_h")
+
+[node name="Skin" type="Polygon2D" parent="WallTop"]
+color = Color(0.42, 0.44, 0.5, 1)
+polygon = PackedVector2Array(-400, -20, 400, -20, 400, 20, -400, 20)
+
+[node name="WallBottom" type="StaticBody2D" parent="."]
+position = Vector2(0, 320)
+
+[node name="Shape" type="CollisionShape2D" parent="WallBottom"]
+shape = SubResource("RectangleShape2D_outer_h")
+
+[node name="Skin" type="Polygon2D" parent="WallBottom"]
+color = Color(0.42, 0.44, 0.5, 1)
+polygon = PackedVector2Array(-400, -20, 400, -20, 400, 20, -400, 20)
+
+[node name="Partition" type="StaticBody2D" parent="."]
+position = Vector2(150, -130)
+
+[node name="Shape" type="CollisionShape2D" parent="Partition"]
+shape = SubResource("RectangleShape2D_inner")
+
+[node name="Skin" type="Polygon2D" parent="Partition"]
+color = Color(0.47, 0.36, 0.32, 1)
+polygon = PackedVector2Array(-20, -190, 20, -190, 20, 190, -20, 190)
+
+[node name="Player" type="CharacterBody2D" parent="."]
+position = Vector2(-200, 0)
+script = ExtResource("1_body")
+
+[node name="Shape" type="CollisionShape2D" parent="Player"]
+shape = SubResource("RectangleShape2D_player")
+
+[node name="Skin" type="Polygon2D" parent="Player"]
+color = Color(0.95, 0.76, 0.25, 1)
+polygon = PackedVector2Array(-15, -15, 15, -15, 15, 15, -15, 15)
+
+[node name="Nose" type="Polygon2D" parent="Player"]
+color = Color(0.98, 0.94, 0.85, 1)
+polygon = PackedVector2Array(15, -6, 27, 0, 15, 6)
+
+[node name="Camera2D" type="Camera2D" parent="Player"]

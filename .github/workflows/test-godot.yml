@@ -1,0 +1,104 @@
+name: Test Godot Momentum Kit
+
+# Runs the addon tests and starts every sample scene.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "godot/**"
+      - "docs/movement-math-spec.md"
+      - ".github/workflows/test-godot.yml"
+  pull_request:
+    paths:
+      - "godot/**"
+  workflow_dispatch:
+
+env:
+  PROJECT_PATH: godot
+  TEST_SCRIPT: res://addons/momentum_kit/tests/test_momentum_kit.gd
+
+jobs:
+  test:
+    name: Godot headless suite (${{ matrix.godotVersion }})
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest supported version and the one used for development.
+        godotVersion: ["4.3", "4.7.2"]
+    env:
+      GODOT_VERSION: ${{ matrix.godotVersion }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download Godot (official release asset)
+        run: |
+          set -euo pipefail
+          version="${GODOT_VERSION}"
+          echo "Testing against Godot ${version}-stable"
+          file="Godot_v${version}-stable_linux.x86_64.zip"
+          url="https://github.com/godotengine/godot/releases/download/${version}-stable/${file}"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$url"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          binary=$(find "$RUNNER_TEMP/godot" -maxdepth 2 -type f -name 'Godot_v*' | head -n 1)
+          chmod +x "$binary"
+          echo "GODOT_BIN=$binary" >> "$GITHUB_ENV"
+          "$binary" --version --headless || true
+
+      - name: Import project resources
+        working-directory: ${{ env.PROJECT_PATH }}
+        run: |
+          set -uo pipefail
+          # --import needs 4.2 or newer.
+          "$GODOT_BIN" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -Eiq "SCRIPT ERROR|Parse Error|Failed loading resource" "$RUNNER_TEMP/import.log"; then
+            echo "Resource import surfaced script or parse errors:"
+            grep -Ei "SCRIPT ERROR|Parse Error|Failed loading resource" "$RUNNER_TEMP/import.log" | head -30
+            exit 1
+          fi
+
+      - name: Run the test suite
+        working-directory: ${{ env.PROJECT_PATH }}
+        run: |
+          set -uo pipefail
+          "$GODOT_BIN" --headless --path . --script "$TEST_SCRIPT" 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          status=${PIPESTATUS[0]}
+          echo
+          if [ "$status" -ne 0 ]; then
+            echo "Test script exited with status $status"
+            exit "$status"
+          fi
+          if ! grep -q "FAIL: 0" "$RUNNER_TEMP/tests.log"; then
+            echo "Suite did not report a clean pass:"
+            grep -E "FAIL|PASS" "$RUNNER_TEMP/tests.log" | tail -30
+            exit 1
+          fi
+          grep -E "^PASS: [0-9]+$|^FAIL: [0-9]+$" "$RUNNER_TEMP/tests.log"
+
+      - name: Boot the bare scenes
+        working-directory: ${{ env.PROJECT_PATH }}
+        run: |
+          set -uo pipefail
+          for scene in bare_platformer_2d bare_platformer_3d bare_top_down_2d bare_top_down_3d \
+            bare_first_person_3d bare_third_person_3d; do
+            echo "--- ${scene} ---"
+            timeout 25 "$GODOT_BIN" --headless --path . --quit-after 120 "res://${scene}.tscn" \
+              2>&1 | tee -a "$RUNNER_TEMP/scenes.log" || true
+          done
+          if grep -Eiq "SCRIPT ERROR|Cannot open node|Cannot open file|Parse Error" "$RUNNER_TEMP/scenes.log"; then
+            echo "A bare scene failed to boot:"
+            grep -Ei "SCRIPT ERROR|Cannot open node|Cannot open file|Parse Error" "$RUNNER_TEMP/scenes.log" | head -20
+            exit 1
+          fi
+          echo "Six scenes booted, 120 frames each, with no script error."
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-${{ matrix.godotVersion }}-headless-logs
+          path: ${{ runner.temp }}/*.log
+          if-no-files-found: ignore

@@ -1,0 +1,84 @@
+# Unity
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+sysinfo.txt
+*.apk
+*.aab
+*.unitypackage
+*.app
+/asset-store-tools/
+
+# Unreal
+[Bb]inaries/
+[Ii]ntermediate/
+[Ss]aved/
+[Dd]eriveddatacache/
+[Pp]rojectedsettings/
+[Ee]ncrypted/
+*.ubt
+*.uht
+/.vs/
+*.sln
+*.suo
+*.xcworkspace
+default.build.sln
+/AutomationReport/
+/Repopulated/
+
+# Godot
+.godot/
+.import/
+*.translation
+.mono/
+.export_presets.local.cfg
+
+# At the root only: godot/addons/momentum_kit/debug is source.
+/bin/
+/Debug/
+/Release/
+node_modules/
+*.log
+*.bak
+*.swp
+*~
+# The committed WebGL build. [Bb]uild/ above would match it.
+!demo/Build/
+.DS_Store
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# Editors
+.idea/
+.vscode/
+!.vscode/extensions.json
+*.orig
+*.rej
+
+# Local settings
+.env
+.env.*
+!.env.example
+*.pfx
+AuthSettings.asset

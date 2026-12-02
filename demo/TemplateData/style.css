@@ -1,0 +1,101 @@
+/* Page layout for the WebGL build. */
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #0d0f17;
+  color: #ecf0f4;
+  height: 100%;
+}
+
+body {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+#kit-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100%;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+
+#kit-title {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: #5a6678;
+  padding: 10px 0 8px 0;
+  text-transform: uppercase;
+}
+
+/* The canvas keeps its aspect ratio and never exceeds the viewport. */
+#unity-container {
+  position: relative;
+  width: 100%;
+  max-width: 1120px;
+}
+
+#unity-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 960 / 600;
+  background: #0d0f17;
+  outline: none;
+  touch-action: none;
+}
+
+#unity-loading-bar {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  background: #0d0f17;
+}
+
+#unity-load-label {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: #5a6678;
+  margin-bottom: 10px;
+}
+
+#unity-progress-track {
+  width: 42%;
+  min-width: 180px;
+  height: 2px;
+  background: #2a303a;
+}
+
+#unity-progress-bar {
+  height: 2px;
+  width: 0;
+  background: #f5c518;
+}
+
+#unity-warning {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  font-size: 12px;
+  background: #14171e;
+  border-bottom: 1px solid #c0392b;
+  padding: 6px 10px;
+  box-sizing: border-box;
+  display: none;
+}
+
+#kit-help {
+  width: 100%;
+  max-width: 1120px;
+  box-sizing: border-box;
+  font-size: 11px;
+  color: #5a6678;
+  padding: 0 2px 16px 2px;
+}

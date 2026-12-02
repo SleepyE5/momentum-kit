@@ -1,0 +1,81 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://addons/momentum_kit/nodes/momentum_body_2d.gd" id="1_body"]
+
+[ext_resource type="Script" path="res://addons/momentum_kit/helpers/momentum_respawner.gd" id="2_respawn"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_player"]
+size = Vector2(28, 44)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
+size = Vector2(1000, 40)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_step"]
+size = Vector2(200, 20)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_wall"]
+size = Vector2(30, 400)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ledge"]
+size = Vector2(300, 40)
+
+[node name="BarePlatformer2D" type="Node2D"]
+
+[node name="Ground" type="StaticBody2D" parent="."]
+position = Vector2(400, 450)
+
+[node name="Shape" type="CollisionShape2D" parent="Ground"]
+shape = SubResource("RectangleShape2D_ground")
+
+[node name="Skin" type="Polygon2D" parent="Ground"]
+color = Color(0.29, 0.3, 0.35, 1)
+polygon = PackedVector2Array(-500, -20, 500, -20, 500, 20, -500, 20)
+
+[node name="Step" type="StaticBody2D" parent="."]
+position = Vector2(430, 320)
+
+[node name="Shape" type="CollisionShape2D" parent="Step"]
+shape = SubResource("RectangleShape2D_step")
+
+[node name="Skin" type="Polygon2D" parent="Step"]
+color = Color(0.36, 0.42, 0.5, 1)
+polygon = PackedVector2Array(-100, -10, 100, -10, 100, 10, -100, 10)
+
+[node name="Wall" type="StaticBody2D" parent="."]
+position = Vector2(760, 240)
+
+[node name="Shape" type="CollisionShape2D" parent="Wall"]
+shape = SubResource("RectangleShape2D_wall")
+
+[node name="Skin" type="Polygon2D" parent="Wall"]
+color = Color(0.47, 0.36, 0.32, 1)
+polygon = PackedVector2Array(-15, -200, 15, -200, 15, 200, -15, 200)
+
+[node name="Ledge" type="StaticBody2D" parent="."]
+position = Vector2(1180, 450)
+
+[node name="Shape" type="CollisionShape2D" parent="Ledge"]
+shape = SubResource("RectangleShape2D_ledge")
+
+[node name="Skin" type="Polygon2D" parent="Ledge"]
+color = Color(0.29, 0.3, 0.35, 1)
+polygon = PackedVector2Array(-150, -20, 150, -20, 150, 20, -150, 20)
+
+[node name="Player" type="CharacterBody2D" parent="."]
+position = Vector2(180, 380)
+script = ExtResource("1_body")
+
+[node name="Shape" type="CollisionShape2D" parent="Player"]
+shape = SubResource("RectangleShape2D_player")
+
+[node name="Skin" type="Polygon2D" parent="Player"]
+color = Color(0.95, 0.76, 0.25, 1)
+polygon = PackedVector2Array(-14, -22, 14, -22, 14, 22, -14, 22)
+
+[node name="Camera2D" type="Camera2D" parent="Player"]
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+[node name="Respawner" type="Node" parent="Player"]
+script = ExtResource("2_respawn")
+units_per_meter = 100.0

@@ -1,0 +1,65 @@
+name: Publish Demo to Pages
+
+# Publishes the committed WebGL build in demo/ to GitHub Pages. build-unity-webgl.yml builds it from source,
+# which needs a Unity licence. To update demo/, see unity/DemoProject/README.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "demo/**"
+      - ".github/workflows/publish-demo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  # Not shared with build-unity-webgl.yml, so a long build there does not hold this up.
+  group: pages-demo
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish committed WebGL build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify the bundle is complete
+        run: |
+          set -euo pipefail
+          # A missing file would only show as a loading bar that never finishes.
+          test -s demo/index.html || { echo "demo/index.html is missing or empty"; exit 1; }
+          # 1 kB catches truncated files and LFS pointers.
+          for suffix in .wasm .data .framework.js .loader.js; do
+            f=$(find demo/Build -maxdepth 1 -type f -name "*${suffix}" -size +1k | head -n 1)
+            test -n "$f" || { echo "demo/Build: no non-trivial *${suffix} present"; exit 1; }
+            echo "found $f"
+          done
+          # index.html builds the paths as buildUrl + "/<name>".
+          grep -q 'var buildUrl = "Build"' demo/index.html || {
+            echo "index.html no longer points buildUrl at Build/ - update this check to match the template."
+            exit 1
+          }
+          for ref in $(grep -oE 'buildUrl \+ "/[^"]+"' demo/index.html | sed 's#.*"/##; s#"$##'); do
+            test -f "demo/Build/${ref}" || { echo "index.html references Build/${ref}, which is not in the tree"; exit 1; }
+            echo "referenced Build/${ref} is present"
+          done
+          echo "Demo is complete: $(find demo -type f | wc -l) files, $(du -sm demo | cut -f1) MB"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: demo
+
+      - name: Deploy to Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

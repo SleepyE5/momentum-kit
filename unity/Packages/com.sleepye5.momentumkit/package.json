@@ -1,0 +1,32 @@
+{
+  "name": "com.sleepye5.momentumkit",
+  "version": "1.0.0",
+  "displayName": "Momentum Kit",
+  "description": "2D and 3D movement for Unity 6: platformer, first-person, third-person and top-down motors.",
+  "unity": "6000.0",
+  "category": "Movement",
+  "keywords": [
+    "movement",
+    "character-controller",
+    "first-person",
+    "third-person",
+    "platformer",
+    "top-down",
+    "game-feel",
+    "2d",
+    "3d",
+    "deterministic"
+  ],
+  "author": {
+    "name": "Enrico Sgiarovello",
+    "url": "https://github.com/SleepyE5"
+  },
+  "license": "MIT",
+  "licensesUrl": "https://github.com/SleepyE5/momentum-kit/blob/main/unity/Packages/com.sleepye5.momentumkit/LICENSE.md",
+  "documentationUrl": "https://github.com/SleepyE5/momentum-kit/blob/main/docs/movement-math-spec.md",
+  "changelogUrl": "https://github.com/SleepyE5/momentum-kit/blob/main/unity/Packages/com.sleepye5.momentumkit/CHANGELOG.md",
+  "dependencies": {
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.physics2d": "1.0.0"
+  }
+}

@@ -1,0 +1,193 @@
+name: Check Unreal Plugin
+
+# Checks the structure of unreal/Plugins/MomentumKit. Hosted runners have no Unreal Engine, so it does not
+# compile; the second job does, on a self-hosted runner.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "unreal/**"
+      - "docs/movement-math-spec.md"
+      - ".github/workflows/check-unreal-plugin.yml"
+  pull_request:
+    paths:
+      - "unreal/**"
+  workflow_dispatch:
+
+jobs:
+  validate:
+    name: Validate plugin structure and C++ sources
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate descriptor, modules and sources
+        run: |
+          python3 - "$GITHUB_WORKSPACE/unreal/Plugins/MomentumKit" <<'PY'
+          import json, os, re, sys
+
+          root = sys.argv[1]
+          errors, warnings = [], []
+
+          if not os.path.isdir(root):
+              sys.exit(f"Missing plugin directory: {root}")
+
+          # 1. The .uplugin has the keys UBT reads
+          uplugin_path = os.path.join(root, "MomentumKit.uplugin")
+          with open(uplugin_path, encoding="utf-8") as handle:
+              descriptor = json.load(handle)
+
+          for key in ("FileVersion", "Version", "FriendlyName", "Description", "Modules"):
+              if key not in descriptor:
+                  errors.append(f"MomentumKit.uplugin missing required key '{key}'")
+
+          if not isinstance(descriptor.get("Modules"), list) or not descriptor["Modules"]:
+              errors.append("MomentumKit.uplugin declares no modules")
+
+          declared = {m.get("Name") for m in descriptor.get("Modules", [])}
+          for module in descriptor.get("Modules", []):
+              name = module.get("Name")
+              build = os.path.join(root, "Source", name, f"{name}.Build.cs")
+              if not os.path.isfile(build):
+                  errors.append(f"Module '{name}' declared in .uplugin but {os.path.relpath(build, root)} is missing")
+              if module.get("Type") not in ("Runtime", "Editor", "Developer", "ThirdParty"):
+                  errors.append(f"Module '{name}' has invalid Type {module.get('Type')!r}")
+              if not module.get("LoadingPhase"):
+                  warnings.append(f"Module '{name}': LoadingPhase omitted, engine will default it")
+
+          for entry in os.listdir(os.path.join(root, "Source")) if os.path.isdir(os.path.join(root, "Source")) else []:
+              if entry not in declared:
+                  errors.append(f"Source/{entry} exists but is not declared in MomentumKit.uplugin")
+
+          for plugin in descriptor.get("Plugins", []):
+              warnings.append(f"Plugin dependency declared: {plugin.get('Name')} (policy: none allowed)")
+
+          # 2. Build.cs: class name matches the file, dependencies are engine modules
+          allowed = {"Core", "CoreUObject", "Engine", "InputCore", "UnrealEd", "Slate", "SlateCore",
+                     "RenderCore", "RHI", "Projects", "Launch", "AutomaticTestCaseClasses"}
+          banned = {"Paper2D", "Paper2DEditor", "EnhancedInput", "InputBuffer", "Niagara",
+                    "GameplayCameras", "ControlRig", "MetaHuman"}
+          for dirpath, _, filenames in os.walk(os.path.join(root, "Source")):
+              for filename in filenames:
+                  if not filename.endswith(".Build.cs"):
+                      continue
+                  path = os.path.join(dirpath, filename)
+                  text = open(path, encoding="utf-8").read()
+                  stem = filename[:-len(".Build.cs")]
+                  if re.search(rf"class\s+{re.escape(stem)}\s*:", text) is None:
+                      errors.append(f"{os.path.relpath(path, root)}: class name must match file name '{stem}'")
+                  # The module type is in the .uplugin. UBT warns without an explicit PCHUsage.
+                  if "PCHUsage" not in text:
+                      warnings.append(f"{stem}.Build.cs: PCHUsage not explicit")
+                  for dep in re.findall(r'"([A-Za-z0-9]+)"', text):
+                      if dep in banned:
+                          errors.append(f"{stem}.Build.cs depends on forbidden plugin/module '{dep}'")
+                      elif dep in declared:
+                          pass  # a sibling module of this same plugin is always legitimate
+                      elif dep[0].isupper() and " " not in dep and dep not in allowed and len(dep) > 3:
+                          warnings.append(f"{stem}.Build.cs: unexpected module reference '{dep}'")
+
+          # 3. Header and source pairs, and the API macro
+          module = "MomentumKitRuntime"
+          public = os.path.join(root, "Source", module, "Public")
+          private = os.path.join(root, "Source", module, "Private")
+          # The macro comes from the module name: MomentumKitRuntime gives MOMENTUMKITRUNTIME_API.
+          api_token = f"{module.upper()}_API"
+          api = re.compile(r"\b" + api_token + r"\b")
+          if os.path.isdir(public):
+              for filename in sorted(os.listdir(public)):
+                  if not filename.endswith(".h"):
+                      continue
+                  text = open(os.path.join(public, filename), encoding="utf-8").read()
+                  # Module classes are not exported.
+                  exportable = re.search(r"\bclass\s+[A-Z]", text) and "IModuleInterface" not in text
+                  if exportable and not api.search(text):
+                      errors.append(f"Public/{filename}: exported class is missing {api_token}")
+                  if "#pragma once" not in text and "#ifndef" not in text:
+                      warnings.append(f"Public/{filename}: no include guard")
+                  base = filename[:-2]
+                  if base not in ("MomentumTypes",) and not os.path.isfile(os.path.join(private, base + ".cpp")):
+                      warnings.append(f"Public/{filename} has no matching Private/{base}.cpp")
+
+          # 4. Each .cpp includes its own header, and no editor headers outside the tests
+          if os.path.isdir(private):
+              for filename in sorted(os.listdir(private)):
+                  if not filename.endswith(".cpp"):
+                      continue
+                  text = open(os.path.join(private, filename), encoding="utf-8").read()
+                  includes = re.findall(r'#include\s+"([^"]+)"', text)
+                  stem = filename[:-4]
+                  if includes and stem in includes[0]:
+                      pass
+                  elif stem != f"{stem}Module" and f"{stem}.h" in includes:
+                      warnings.append(f"Private/{filename}: own header is not the first include")
+                  if "Tests" not in filename and re.search(r"#include\s+\"(?:Editor|UnrealEd)/", text):
+                      if "WITH_EDITOR" not in text:
+                          errors.append(f"Private/{filename}: engine editor header included in Runtime without WITH_EDITOR guard")
+
+          # 5. Spec defaults are somewhere in Public/
+          public_text = ""
+          for filename in sorted(os.listdir(public)) if os.path.isdir(public) else []:
+              if filename.endswith(".h"):
+                  public_text += open(os.path.join(public, filename), encoding="utf-8").read()
+          if public_text:
+              for needle in ("11.0f", "3.6f", "0.36f", "2.8f", "1.65f", "0.12f", "0.14f",
+                             "24.0f", "0.55f", "12.5f", "15.5f", "95.0f", "110.0f", "150.0f",
+                             "65.0f", "45.0f", "85.0f", "2.2f", "0.45f", "1.15f", "0.28f",
+                             "3.2f", "25.0f", "0.10f", "0.16f", "0.25f"):
+                  if needle not in public_text:
+                      errors.append(f"Public/*.h: spec 3 default value {needle} not found")
+
+          # 6. Balanced braces
+          for dirpath, _, filenames in os.walk(root):
+              for filename in filenames:
+                  if not filename.endswith((".h", ".cpp", ".cs")):
+                      continue
+                  path = os.path.join(dirpath, filename)
+                  text = open(path, encoding="utf-8", errors="replace").read()
+                  stripped = re.sub(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*.*?\*/', "", text, flags=re.S)
+                  if stripped.count("{") != stripped.count("}"):
+                      errors.append(f"{os.path.relpath(path, root)}: unbalanced braces ({stripped.count('{')} vs {stripped.count('}')})")
+                  if stripped.count("(") != stripped.count(")"):
+                      errors.append(f"{os.path.relpath(path, root)}: unbalanced parentheses")
+
+          for warning in warnings:
+              print(f"::warning title=MomentumKit::{warning}")
+          if errors:
+              for error in errors:
+                  print(f"::error title=MomentumKit::{error}")
+              sys.exit(f"\n{len(errors)} validation error(s)")
+          print(f"MomentumKit plugin validated: {len(declared)} module(s), {len(warnings)} warning(s)")
+          PY
+
+      - name: Confirm no binary assets were committed
+        run: |
+          set -euo pipefail
+          if find unreal -type f \( -name '*.uasset' -o -name '*.umap' -o -name '*.png' -o -name '*.fbx' \) | grep -q .; then
+            echo "Binary assets found in unreal/:"
+            find unreal -type f \( -name '*.uasset' -o -name '*.umap' -o -name '*.png' -o -name '*.fbx' \)
+            exit 1
+          fi
+          echo "Text-only plugin confirmed"
+
+  # Needs a self-hosted runner labelled ue with UE_ROOT set.
+  compile:
+    name: Compile with UnrealBuildTool
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: [self-hosted, ue]
+    needs: validate
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Generate project files and build
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${UE_ROOT:?Set UE_ROOT to the engine install, e.g. /c/Program Files/Epic Games/UE_5.7}"
+          "$UE_ROOT/Engine/Build/BatchFiles/Linux/Build.sh" MomentumKitEditor Linux Development \
+            -Plugin="$GITHUB_WORKSPACE/unreal/Plugins/MomentumKit/MomentumKit.uplugin" -WaitMutex

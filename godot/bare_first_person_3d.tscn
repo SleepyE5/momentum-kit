@@ -1,0 +1,82 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://addons/momentum_kit/nodes/momentum_first_person_motor_3d.gd" id="1_body"]
+
+[ext_resource type="Script" path="res://addons/momentum_kit/helpers/momentum_respawner.gd" id="2_respawn"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_color = Color(0.32, 0.34, 0.38, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wall"]
+albedo_color = Color(0.47, 0.36, 0.32, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ground"]
+size = Vector3(40, 1, 40)
+material = SubResource("StandardMaterial3D_floor")
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
+size = Vector3(40, 1, 40)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wall"]
+size = Vector3(12, 3, 0.5)
+material = SubResource("StandardMaterial3D_wall")
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wall"]
+size = Vector3(12, 3, 0.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_beam"]
+size = Vector3(6, 1.1, 0.6)
+material = SubResource("StandardMaterial3D_wall")
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_beam"]
+size = Vector3(6, 1.1, 0.6)
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.35
+height = 1.8
+
+[node name="BareFirstPerson3D" type="Node3D"]
+
+[node name="Light" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.9, 0.5, 0.36)
+shadow_enabled = true
+
+[node name="Ground" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.5, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("BoxShape3D_ground")
+
+[node name="Skin" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("BoxMesh_ground")
+
+[node name="Wall" type="StaticBody3D" parent="."]
+position = Vector3(0, 1.5, -8)
+
+[node name="Shape" type="CollisionShape3D" parent="Wall"]
+shape = SubResource("BoxShape3D_wall")
+
+[node name="Skin" type="MeshInstance3D" parent="Wall"]
+mesh = SubResource("BoxMesh_wall")
+
+[node name="LowBeam" type="StaticBody3D" parent="."]
+position = Vector3(0, 1.6, -4)
+
+[node name="Shape" type="CollisionShape3D" parent="LowBeam"]
+shape = SubResource("BoxShape3D_beam")
+
+[node name="Skin" type="MeshInstance3D" parent="LowBeam"]
+mesh = SubResource("BoxMesh_beam")
+
+[node name="Player" type="CharacterBody3D" parent="."]
+script = ExtResource("1_body")
+
+[node name="Shape" type="CollisionShape3D" parent="Player"]
+position = Vector3(0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="Camera3D" type="Camera3D" parent="Player"]
+position = Vector3(0, 1.6, 0)
+
+[node name="Respawner" type="Node" parent="Player"]
+script = ExtResource("2_respawn")

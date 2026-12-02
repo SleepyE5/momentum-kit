@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Momentum Kit</title>
+    <link rel="stylesheet" href="TemplateData/style.css">
+  </head>
+  <body>
+    <div id="kit-stage">
+      <div id="kit-title">Momentum Kit</div>
+
+      <div id="unity-container">
+        <canvas id="unity-canvas" width=960 height=600 tabindex="-1"></canvas>
+        <div id="unity-loading-bar">
+          <div id="unity-load-label">loading</div>
+          <div id="unity-progress-track"><div id="unity-progress-bar"></div></div>
+        </div>
+        <div id="unity-warning"></div>
+      </div>
+
+      <div id="kit-help">
+        a/d or arrows move &nbsp; space jump (hold for height) &nbsp; shift dash
+        <button id="kit-fullscreen" type="button">fullscreen</button>
+      </div>
+    </div>
+
+    <script>
+      var canvas = document.querySelector("#unity-canvas");
+
+      function unityShowBanner(msg, type) {
+        var banner = document.querySelector("#unity-warning");
+        banner.textContent = msg;
+        banner.style.display = msg ? 'block' : 'none';
+      }
+
+      var buildUrl = "Build";
+      var loaderUrl = buildUrl + "/momentum-kit-webgl-build.loader.js";
+      var config = {
+        arguments: [],
+        dataUrl: buildUrl + "/momentum-kit-webgl-build.data",
+        frameworkUrl: buildUrl + "/momentum-kit-webgl-build.framework.js",
+        codeUrl: buildUrl + "/momentum-kit-webgl-build.wasm",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "SleepyE5",
+        productName: "Momentum Kit",
+        productVersion: "1.0.0",
+        showBanner: unityShowBanner,
+      };
+
+      // Cap the resolution on high-density displays.
+      config.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+
+      document.querySelector("#unity-loading-bar").style.display = "flex";
+
+      var script = document.createElement("script");
+      script.src = loaderUrl;
+      script.onload = () => {
+        createUnityInstance(canvas, config, (progress) => {
+          document.querySelector("#unity-progress-bar").style.width = 100 * progress + "%";
+        }).then((unityInstance) => {
+          document.querySelector("#unity-loading-bar").style.display = "none";
+          window.unityInstance = unityInstance;
+          document.querySelector("#kit-fullscreen").onclick = () => {
+            unityInstance.SetFullscreen(1);
+          };
+        }).catch((message) => {
+          unityShowBanner(String(message), 'error');
+        });
+      };
+
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,50 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0.0",
+	"FriendlyName": "Momentum Kit",
+	"Description": "Character movement: platformer, first-person, third-person and top-down components.",
+	"Category": "Movement",
+	"CreatedBy": "Enrico Sgiarovello",
+	"CreatedByURL": "https://github.com/SleepyE5",
+	"DocsURL": "https://github.com/SleepyE5/momentum-kit/blob/main/docs/movement-math-spec.md",
+	"SupportURL": "https://github.com/SleepyE5",
+	"CanContainContent": true,
+	"IsBetaVersion": false,
+	"IsExperimentalVersion": false,
+	"Installed": false,
+	"EnabledByDefault": true,
+	"Modules": [
+		{
+			"Name": "MomentumKitRuntime",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"PlatformAllowList": [
+				"Win64",
+				"Linux",
+				"Mac"
+			]
+		},
+		{
+			"Name": "MomentumKitSamples",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"PlatformAllowList": [
+				"Win64",
+				"Linux",
+				"Mac"
+			]
+		},
+		{
+			"Name": "MomentumKitTests",
+			"Type": "Editor",
+			"LoadingPhase": "PostEngineInit",
+			"PlatformAllowList": [
+				"Win64",
+				"Linux",
+				"Mac"
+			]
+		}
+	],
+	"Plugins": []
+}
