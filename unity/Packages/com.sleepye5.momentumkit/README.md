@@ -108,6 +108,16 @@ timers in the Scene view.
   the motor there. Call `SetCheckpoint` and `Respawn` from your own triggers.
 - `FollowCamera`: keeps a camera at an offset from a target.
 - `PlatformerEvents`: the platformer events as UnityEvents, for sound and animation.
+- `FlowMeter`: put it next to a platformer motor. `CurrentFlow` goes from 0 to 1 as the body keeps
+  its speed and chains moves, and at full flow the motor jumps higher and dashes more often. Turn off
+  `applyBoosts` to use it only for a HUD. `filled` and `emptied` are UnityEvents. While boosts are on,
+  set `BaseJumpHeight` and `BaseDashCooldown` on the meter rather than on the config. See
+  [docs/flow-meter.md](../../../docs/flow-meter.md).
+- `FlowGate`: switches off its colliders when a `FlowMeter` nearby has at least `requiredFlow`, for
+  doors and barriers that only open at speed.
+
+With no direction held, `PlatformerMotor2D` dashes the way it faces. Turn off
+`dashUsesFacingOnEmptyInput` to always dash right instead.
 
 One-way platforms are ordinary `PlatformEffector2D` colliders. Hold down and jump to drop through
 one, or call `DropThrough()`.
@@ -127,10 +137,10 @@ machine.Tick(1f / 60f, input);
 
 | Path | Contents |
 |---|---|
-| `Runtime/Core/` | config, input, snapshot, events, `IMovementSurface`, `LocomotionMath`, `MotorInput` |
+| `Runtime/Core/` | config, input, snapshot, events, `IMovementSurface`, `LocomotionMath`, `MotorInput`, `FlowModel` |
 | `Runtime/StateMachine/` | the platformer simulation and its four states |
 | `Runtime/Motors/` | the six motors |
-| `Runtime/Helpers/` | respawner, follow camera, UnityEvents |
+| `Runtime/Helpers/` | respawner, follow camera, UnityEvents, flow meter and gate |
 | `Editor/` | config Inspector and debug overlay |
 | `Tests/Runtime/` | PlayMode tests |
 
@@ -143,7 +153,8 @@ Add `"testables": ["com.sleepye5.momentumkit"]` to your project's `Packages/mani
 |---|---|---|
 | `MotorAcceptanceTests` | 33 | spec section 12 |
 | `MotorContractTests` | 13 | defaults, fixed step, allocations |
-| `PlatformerMotorTests` | 15 | the platformer motors and the helpers against real colliders |
+| `PlatformerMotorTests` | 17 | the platformer motors and the helpers against real colliders |
+| `FlowModelTests` | 9 | the flow meter's rules |
 | `MotorTemplateTests` | 11 | the other four motors against real colliders |
 | `LocomotionMathTests` | 23 | the shared maths |
 | `BareSceneTests` | 7 | the sample scenes load and build their player (demo project only) |

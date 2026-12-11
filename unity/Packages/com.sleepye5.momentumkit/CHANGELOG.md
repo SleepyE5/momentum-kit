@@ -28,6 +28,11 @@ Changes to `com.sleepye5.momentumkit`. The format follows
 - `DriveFromUpdate` on the platformer motors.
 - Tests for the sample scenes and for every motor against real colliders.
 - `PlatformerMotor2D.GroundLayer` and `WallLayer` are public.
+- Unity and Godot: a flow meter (`FlowMeter`, `MomentumFlowMeter`) that fills while the body keeps
+  its speed and chains moves, and raises the jump and shortens the dash cooldown at full flow. Its
+  rules are in `FlowModel` and `MomentumFlowModel` and in `docs/flow-meter.md`.
+- Unity: `FlowGate`, a barrier that opens when a flow meter nearby is full enough.
+- Godot: `MomentumBody2D.facing` and `dash_uses_facing_on_empty_input`.
 - All engines: `MaxAirJumps`, off by default, with an air-jump event.
 - All engines: 3D wall slide and wall jump work on walls facing any direction.
 - All engines: a respawner with checkpoints, and gamepad input.
@@ -52,6 +57,8 @@ Changes to `com.sleepye5.momentumkit`. The format follows
 - The Playground Gym sample was replaced by six small scenes in the demo project.
 - `CoyoteTimeInTicks` and `JumpBufferTimeInTicks` round down, matching the simulation.
 - Releasing run or sprint slows down at the deceleration rate instead of at once.
+- 2D platformers: a dash with no direction held goes the way the body faces, as the 3D one already
+  did, instead of always to the right. `dashUsesFacingOnEmptyInput` is now on by default in Unity.
 
 ### Fixed
 
