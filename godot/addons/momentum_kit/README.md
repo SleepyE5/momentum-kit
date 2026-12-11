@@ -93,6 +93,14 @@ The other four motors keep their values on the node.
   respawns the body there. Call `set_checkpoint` and `respawn` from your own areas. Under a 2D body, set
   `units_per_meter` to 100.
 - `MomentumFollowCamera3D`: keeps a camera at an offset from a target.
+- `MomentumFlowMeter`: add it as a child of a platformer body. `current_flow()` goes from 0 to 1 as
+  the body keeps its speed and chains moves, and at full flow the body jumps higher and dashes more
+  often. It gives the body its own copy of the config the first time it changes a value, so a shared
+  config is never changed. Turn off `apply_boosts` to use it only for a HUD. `filled` and `emptied`
+  are signals. See [docs/flow-meter.md](../../../docs/flow-meter.md).
+
+`MomentumBody2D.facing` is +1 or -1, for flipping a sprite. With no direction held, the body dashes
+the way it faces. Turn off `dash_uses_facing_on_empty_input` to always dash right instead.
 
 ## Differences from Unity
 

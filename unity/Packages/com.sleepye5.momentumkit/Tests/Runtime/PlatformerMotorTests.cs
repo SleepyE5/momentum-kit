@@ -145,6 +145,64 @@ namespace SleepyE5.MomentumKit.Tests
             Assert.False(motor.DropThrough(), "the floor is solid");
         }
 
+        [UnityTest]
+        public IEnumerator Motor2D_DashWithNoInputGoesTheWayItFaces()
+        {
+            Block2D(new Vector2(0f, -0.5f), new Vector2(40f, 1f));
+            PlatformerMotor2D motor = Body2D(new Vector2(0f, 0.8f));
+            motor.DriveFromUpdate = true;
+
+            for (int i = 0; i < 30; i++)
+            {
+                motor.SetExternalInput(Vector2.left, false, false, false);
+                yield return null;
+            }
+
+            Assert.AreEqual(-1, motor.Facing);
+
+            motor.SetExternalInput(Vector2.zero, false, false, true);
+            yield return null;
+            yield return null;
+
+            Assert.AreEqual(MotorStateId.Dash, motor.StateId);
+            Assert.AreEqual(-1f, motor.StateMachine.Context.DashDirection.x, 1e-4f);
+        }
+
+        [UnityTest]
+        public IEnumerator FlowMeter_FillsAtSpeedRaisesTheJumpAndDrains()
+        {
+            Block2D(new Vector2(0f, -0.5f), new Vector2(400f, 1f));
+            PlatformerMotor2D motor = Body2D(new Vector2(0f, 0.8f));
+            FlowMeter meter = motor.gameObject.AddComponent<FlowMeter>();
+            meter.DriveFromUpdate = false;
+            yield return null;
+
+            float baseHeight = motor.Config.JumpHeight;
+            float baseCooldown = motor.Config.DashCooldown;
+
+            // Up to speed in well under a second, then two seconds to fill.
+            yield return RunWithMeter(motor, meter, 180, Vector2.right);
+            Assert.AreEqual(1f, meter.CurrentFlow, 1e-4f);
+            Assert.AreEqual(baseHeight * 1.12f, motor.Config.JumpHeight, 1e-3f);
+            Assert.AreEqual(baseCooldown * 0.65f, motor.Config.DashCooldown, 1e-3f);
+
+            // Stops at once, waits 0.4 s, then drains in about 1.7 s.
+            yield return RunWithMeter(motor, meter, 180, Vector2.zero);
+            Assert.AreEqual(0f, meter.CurrentFlow, 1e-4f);
+            Assert.AreEqual(baseHeight, motor.Config.JumpHeight, 1e-3f);
+            Assert.AreEqual(baseCooldown, motor.Config.DashCooldown, 1e-3f);
+        }
+
+        static IEnumerator RunWithMeter(IPlatformerMotor motor, FlowMeter meter, int frames, Vector2 move)
+        {
+            for (int i = 0; i < frames; i++)
+            {
+                motor.Step(1f / 60f, new MotorFrameInput(move, false, false, false));
+                meter.Tick(1f / 60f);
+                yield return null;
+            }
+        }
+
         #endregion
 
         #region 3D

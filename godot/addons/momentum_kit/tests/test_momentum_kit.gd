@@ -14,6 +14,8 @@ const FP3 := preload("res://addons/momentum_kit/nodes/momentum_first_person_moto
 const TP3 := preload("res://addons/momentum_kit/nodes/momentum_third_person_motor_3d.gd")
 const PB2 := preload("res://addons/momentum_kit/nodes/momentum_body_2d.gd")
 const PB3 := preload("res://addons/momentum_kit/nodes/momentum_body_3d.gd")
+const FLM := preload("res://addons/momentum_kit/core/flow_model.gd")
+const FLOW := preload("res://addons/momentum_kit/helpers/momentum_flow_meter.gd")
 
 const VEL_TOL := 0.02      # spec 12 velocity tolerance
 const HEIGHT_TOL := 0.02   # spec 12 height tolerance
@@ -55,6 +57,7 @@ func _initialize() -> void:
 	_test_air_jump()
 	_test_shipped_profile()
 	_test_locomotion_math()
+	_test_flow_model()
 	# Nodes need a tree, so the rest runs from the first _process.
 
 
@@ -76,6 +79,8 @@ func _run_node_tests() -> void:
 	await _test_walls_on_any_side()
 	await _test_slope_and_one_way()
 	await _test_respawn_and_landing()
+	await _test_dash_follows_facing()
+	await _test_flow_meter()
 	for node in _nodes:
 		node.free()
 	_nodes.clear()
@@ -525,6 +530,77 @@ func _test_shipped_profile() -> void:
 	through_setup.setup(wild_cfg, true)
 	_check(through_setup.config.time_to_jump_apex >= 0.05,
 		"3.2 setup() funnels every config through the clamp")
+
+
+func _flow_run(model: MomentumFlowModel, ticks: int, speed_ratio: float, holding: bool = false) -> void:
+	for i in ticks:
+		model.tick(_dt, speed_ratio, holding)
+
+
+# docs/flow-meter.md
+func _test_flow_model() -> void:
+	var model: MomentumFlowModel = FLM.new()
+	_flow_run(model, 60, 1.0)
+	_check(_near(model.value, 0.5, TINY), "flow: half full after one second at speed")
+	_flow_run(model, 90, 1.0)
+	_check(_near(model.value, 1.0, TINY), "flow: capped at 1")
+
+	model = FLM.new()
+	_flow_run(model, 120, FLM.D_BUILD_SPEED_RATIO - 0.01)
+	_check(model.value == 0.0, "flow: no build below the speed ratio")
+
+	model = FLM.new()
+	model.add(1.0)
+	_flow_run(model, 23, 0.0)
+	_check(_near(model.value, 1.0, TINY), "flow: no drain inside the decay delay")
+	_flow_run(model, 60, 0.0)
+	_check(model.value < 1.0, "flow: drains after the decay delay")
+	_flow_run(model, 120, 0.0)
+	_check(model.value == 0.0, "flow: floored at 0")
+
+	model = FLM.new()
+	model.add(0.5)
+	_flow_run(model, 120, 0.0, true)
+	_flow_run(model, 120, 1.0, true)
+	_check(_near(model.value, 0.5, TINY), "flow: holding neither builds nor drains")
+
+	model = FLM.new()
+	model.add(1.0)
+	_flow_run(model, 20, 0.0)
+	_flow_run(model, 1, 0.0, true)
+	_flow_run(model, 20, 0.0)
+	_check(_near(model.value, 1.0, TINY), "flow: holding restarts the decay delay")
+
+	model = FLM.new()
+	model.on_jumped(false)
+	_check(model.value == 0.0, "flow: a jump with no landing is not a chain")
+	model.on_landed()
+	_flow_run(model, 8, 0.0)
+	model.on_jumped(false)
+	_check(_near(model.value, FLM.D_CHAIN_JUMP_BONUS, TINY), "flow: a jump 0.13 s after landing is a chain")
+	model.on_landed()
+	_flow_run(model, 10, 0.0)
+	model.on_jumped(false)
+	_check(_near(model.value, FLM.D_CHAIN_JUMP_BONUS, TINY), "flow: a jump 0.17 s after landing is not")
+
+	model = FLM.new()
+	model.on_jumped(true)
+	model.on_wall_jumped()
+	model.on_dash_started()
+	var expected: float = FLM.D_AIR_JUMP_BONUS + FLM.D_WALL_JUMP_BONUS + FLM.D_DASH_BONUS
+	_check(_near(model.value, expected, TINY), "flow: air jump, wall jump and dash add their bonuses")
+
+	model = FLM.new()
+	model.add(0.5)
+	model.on_dash_ended(false)
+	_check(_near(model.value, 0.5, TINY), "flow: a clean dash end costs nothing")
+	model.on_dash_ended(true)
+	_check(_near(model.value, 0.5 - FLM.D_WALL_BONK_PENALTY, TINY), "flow: a dash into a wall costs flow")
+
+	model.on_landed()
+	model.reset()
+	model.on_jumped(false)
+	_check(model.value == 0.0, "flow: reset empties the meter and forgets the landing")
 
 
 func _changed_fields(a: MomentumConfig, b: MomentumConfig) -> Array[String]:
@@ -1011,6 +1087,57 @@ func _test_platformer_body_2d() -> void:
 	_check(clipper.position.x > 80.0, "body2d: corner correction clears a 15 cm lip (x %.1f)" % clipper.position.x)
 	ledge.free()
 	clipper.free()
+
+
+func _test_dash_follows_facing() -> void:
+	var floor_2d := _block_2d(Vector2(0.0, 50.0), Vector2(4000.0, 100.0))
+	var body: MomentumBody2D = _body_2d(PB2, Vector2(0.0, -80.0))
+	Input.action_press(&"move_left")
+	await _frames(30)
+	_release_all()
+	_check(body.facing == -1, "body2d: faces left after moving left")
+	await _frames(20)
+	Input.action_press(&"dash")
+	await _frames(2)
+	_release_all()
+	_check(body.machine.current_state == SM.DASH and body.machine.dash_direction.x < 0.0,
+		"body2d: a dash with nothing held goes the way it faces")
+	floor_2d.free()
+	body.free()
+
+
+func _test_flow_meter() -> void:
+	var floor_2d := _block_2d(Vector2(0.0, 50.0), Vector2(8000.0, 100.0))
+	var shared: MomentumConfig = CFG.create_default()
+	var body: MomentumBody2D = PB2.new()
+	body.config = shared
+	var collider := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(60.0, 140.0)
+	collider.shape = shape
+	body.add_child(collider)
+	var meter: MomentumFlowMeter = FLOW.new()
+	body.add_child(meter)
+	body.position = Vector2(-1500.0, -100.0)
+	root.add_child(body)
+	await _frames(30)
+
+	Input.action_press(&"move_right")
+	await _frames(180)
+	_check(_near(meter.current_flow(), 1.0, TINY), "flow meter: fills at speed (got %.3f)" % meter.current_flow())
+	_check(_near(body.machine.config.jump_height, meter.base_jump_height * 1.12, TINY),
+		"flow meter: full flow raises the jump 12 percent")
+	_check(_near(body.machine.config.dash_cooldown, meter.base_dash_cooldown * 0.65, TINY),
+		"flow meter: full flow cuts the dash cooldown 35 percent")
+	_release_all()
+
+	await _frames(180)
+	_check(meter.current_flow() == 0.0, "flow meter: drains after stopping (got %.3f)" % meter.current_flow())
+	_check(_near(body.machine.config.jump_height, meter.base_jump_height, TINY), "flow meter: jump back to normal")
+	_check(shared.jump_height == CFG.D_JUMP_HEIGHT and body.config != shared,
+		"flow meter: a shared config resource is never changed")
+	floor_2d.free()
+	body.free()
 
 
 func _test_platformer_body_3d() -> void:

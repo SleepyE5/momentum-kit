@@ -12,6 +12,8 @@ const WALL_PROBE_METRES := 0.05
 @export var units_per_meter: float = 100.0
 ## Where `reset_action` puts the body. Zero means wherever the scene placed it.
 @export var spawn_position: Vector2 = Vector2.ZERO
+## A dash with no direction held goes the way the body faces instead of to the right.
+@export var dash_uses_facing_on_empty_input: bool = true
 
 @export_group("Input Actions")
 @export var move_left_action: StringName = &"move_left"
@@ -32,6 +34,8 @@ signal motor_dash_ended(keep: float)
 signal motor_forgiveness_triggered(reason: int)
 
 var machine: MomentumStateMachine = MomentumStateMachine.new()
+## +1 or -1, for flipping a sprite.
+var facing: int = 1
 var _input: MomentumFrameInput = MomentumFrameInput.new()
 var _prev_jump_held: bool = false
 var _prev_dash_held: bool = false
@@ -69,6 +73,7 @@ func _physics_process(delta: float) -> void:
 	machine.grounded = is_on_floor()
 	machine.wall_normal_x = _probe_wall()
 	machine.update_fixed(delta, _input)
+	_update_facing()
 
 	var planar_motion := Vector2(machine.planar_velocity.x * units_per_meter * delta, 0.0)
 	velocity = Vector2(machine.planar_velocity.x, -machine.vertical_velocity) * units_per_meter
@@ -87,8 +92,15 @@ func _sample_input() -> void:
 	var dash_held := Input.is_action_pressed(dash_action)
 	_input.set_state(move, jump_held and not _prev_jump_held, jump_held, dash_held and not _prev_dash_held)
 	_input.deadzone(config.input_deadzone)
+	if dash_uses_facing_on_empty_input and _input.dash_pressed and _input.move == Vector2.ZERO:
+		_input.move.x = float(facing)
 	_prev_jump_held = jump_held
 	_prev_dash_held = dash_held
+
+
+func _update_facing() -> void:
+	if absf(machine.planar_velocity.x) > 0.05:
+		facing = 1 if machine.planar_velocity.x > 0.0 else -1
 
 
 ## Lets the body fall through the one-way platform it is standing on.
@@ -154,6 +166,7 @@ func _try_corner_correction(planar_motion: Vector2) -> void:
 func reset(position_2d: Vector2) -> void:
 	global_position = position_2d
 	velocity = Vector2.ZERO
+	facing = 1
 	machine.reset(MomentumStateMachine.GROUNDED)
 
 

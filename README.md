@@ -19,6 +19,8 @@ Try the 2D platformer in the browser: <https://sleepye5.github.io/momentum-kit/>
 | Top-down 2D | `TopDownMotor2D` | - | `MomentumTopDownMotor2D` |
 | Top-down 3D | `TopDownMotor3D` | `UMomentumTopDownComponent` | `MomentumTopDownMotor3D` |
 | Respawn and checkpoints | `Respawner` | `UMomentumRespawnComponent` | `MomentumRespawner` |
+| Flow meter | `FlowMeter` | - | `MomentumFlowMeter` |
+| Speed gate | `FlowGate` | - | - |
 | Follow camera | `FollowCamera` | Spring Arm | `MomentumFollowCamera3D` |
 | Samples | 6 scenes | 4 game modes | 6 scenes |
 
@@ -26,6 +28,11 @@ The platformer motors have coyote time, jump buffering, variable jump height, ap
 optional air jumps, corner correction, wall slide and wall jump, and a dash. They run the same
 fixed-step simulation in all three engines, so a jump tuned in one behaves the same in the
 others. The other motors are simpler and share one small maths file per engine.
+
+Add a flow meter to a platformer to reward keeping your speed up. It fills while you run fast and
+chain jumps, wall jumps and dashes, drains when you slow down, and at full flow jumps 12 % higher
+and dashes 35 % more often. Read it for a HUD, or put a `FlowGate` in front of a door that only
+opens at speed. See [docs/flow-meter.md](docs/flow-meter.md).
 
 All of them take keyboard, mouse and gamepad, and can be driven from code instead. The platformers
 walk slopes and ride moving platforms, and the 2D ones have one-way platforms. Jumps, landings,
@@ -121,6 +128,8 @@ below are the Unity and Unreal ones; Godot uses `snake_case`.
 | A double jump | `MaxAirJumps`: 1 |
 | A longer dash | `DashSpeed` and `DashDuration`; `MaxAirDashes` for more of them |
 | Stickier walls | `WallSlideMaxSpeed` (lower) and `WallStickTime` (higher) |
+| A dash with no direction held to go the way you face | `dashUsesFacingOnEmptyInput` on the 2D body (on by default) |
+| A bigger reward for speed | the flow meter's `maxJumpHeightBonus` and `maxDashCooldownCut` |
 
 The first-person, third-person and top-down motors keep their values on the component. Start
 with the speeds, then `acceleration`, `deceleration` and `turnAcceleration`.
@@ -187,7 +196,8 @@ values.
 
 ## Known limits
 
-- The Unreal plugin has no 2D motors.
+- The Unreal plugin has no 2D motors and no flow meter.
+- `FlowGate` is Unity only for now. In Godot, check `current_flow()` from your own area.
 - With the old Input Manager, Unity reads gamepad sticks for movement but not for looking around.
 - Nothing here is networked.
 - Not tested: a physical gamepad, Unreal 5.4 and Unity versions other than the one below.
@@ -208,6 +218,7 @@ Unreal plugin. The other rows are run by hand, on Windows.
 
 - [docs/movement-math-spec.md](docs/movement-math-spec.md): the platformer rules and test numbers
 - [docs/locomotion-templates.md](docs/locomotion-templates.md): the first-person, third-person and top-down rules
+- [docs/flow-meter.md](docs/flow-meter.md): the flow meter's rules, boosts and defaults
 - [Unity package](unity/Packages/com.sleepye5.momentumkit/README.md), [changelog](unity/Packages/com.sleepye5.momentumkit/CHANGELOG.md) and [demo project](unity/DemoProject/README.md)
 - [Godot addon](godot/addons/momentum_kit/README.md)
 - [Unreal plugin](unreal/Plugins/MomentumKit/README.md)

@@ -66,7 +66,7 @@ namespace SleepyE5.MomentumKit
         [SerializeField] KeyCode dashKey = KeyCode.LeftShift;
         [SerializeField] PadButton dashButton = PadButton.West;
         [Tooltip("Dash with no input goes in the facing direction instead of +X.")]
-        [SerializeField] bool dashUsesFacingOnEmptyInput = false;
+        [SerializeField] bool dashUsesFacingOnEmptyInput = true;
         [Tooltip("When off the component never ticks itself; call Step instead.")]
         [SerializeField] bool driveFromUpdate = true;
 
